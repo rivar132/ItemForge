@@ -41,10 +41,11 @@ public class ItemModel {
 	// Name & lore
 	public String name = "My Item";
 	public ColorMode mode = ColorMode.SOLID;
-	public int startColor = 0xFFAA00, endColor = 0xFF55FF;
+	public final List<Integer> nameStops = new ArrayList<>(List.of(0xFFAA00, 0xFF55FF));
 	public boolean bold, italic, underline, strike, obfuscated;
-	public final String[] lore = {"", "", "", "", ""};
-	public int loreColor = 0xAAAAAA;
+	public final List<String> lore = new ArrayList<>(List.of(""));
+	public ColorMode loreMode = ColorMode.SOLID;
+	public final List<Integer> loreStops = new ArrayList<>(List.of(0xAAAAAA));
 	public boolean loreItalic;
 
 	// Enchants / attributes
@@ -65,11 +66,11 @@ public class ItemModel {
 
 	public List<TextUtil.Seg> nameSegs() {
 		if (name == null || name.isEmpty()) return List.of();
-		return TextUtil.build(name, bold, italic, underline, strike, obfuscated, mode, startColor, endColor);
+		return TextUtil.build(name, bold, italic, underline, strike, obfuscated, mode, nameStops);
 	}
 
 	public List<TextUtil.Seg> loreSegs(String line) {
-		return TextUtil.build(line, false, loreItalic, false, false, false, ColorMode.SOLID, loreColor, loreColor);
+		return TextUtil.build(line, false, loreItalic, false, false, false, loreMode, loreStops);
 	}
 
 	private static String num(double d) {
@@ -144,17 +145,27 @@ public class ItemModel {
 
 	public String replaceCommand() { return "item replace entity @s weapon.mainhand with " + stackString(); }
 
-	// ---------- presets ----------
+	// ---------- presets
 
 	public void ench(String id, int lvl) { enchants.put("minecraft:" + id, lvl); }
+
+	private void nameColors(ColorMode md, int... cols) {
+		mode = md;
+		nameStops.clear();
+		for (int c : cols) nameStops.add(c);
+	}
+
+	private void setLore(String... lines) {
+		lore.clear();
+		lore.addAll(List.of(lines));
+	}
 
 	public static ItemModel swordPreset() {
 		ItemModel m = new ItemModel();
 		m.itemId = "minecraft:netherite_sword";
 		m.name = "Doom Blade";
-		m.mode = ColorMode.GRADIENT; m.startColor = 0xFF0000; m.endColor = 0xFFAA00; m.bold = true;
-		m.lore[0] = "&7Forged in the heart of a dying star";
-		m.lore[1] = "&c+100 Damage";
+		m.nameColors(ColorMode.GRADIENT, 0xFF0000, 0xFFAA00); m.bold = true;
+		m.setLore("&7Forged in the heart of a dying star", "&c+100 Damage");
 		for (String e : new String[]{"sharpness", "looting", "sweeping_edge", "unbreaking"}) m.ench(e, 10);
 		m.ench("fire_aspect", 5); m.ench("knockback", 5); m.ench("mending", 1);
 		m.unbreakable = true; m.hideUnbreakable = true;
@@ -168,8 +179,8 @@ public class ItemModel {
 		ItemModel m = new ItemModel();
 		m.itemId = "minecraft:netherite_pickaxe";
 		m.name = "Rainbow Digger";
-		m.mode = ColorMode.RAINBOW; m.bold = true;
-		m.lore[0] = "&7Mines everything. Instantly.";
+		m.nameColors(ColorMode.RAINBOW, 0xFFFFFF); m.bold = true;
+		m.setLore("&7Mines everything. Instantly.");
 		m.ench("efficiency", 10); m.ench("fortune", 10); m.ench("unbreaking", 10); m.ench("mending", 1);
 		m.unbreakable = true; m.hideUnbreakable = true;
 		m.attrs.add(new Attr("minecraft:block_interaction_range", 6, "add_value", "mainhand"));
@@ -183,8 +194,8 @@ public class ItemModel {
 		ItemModel m = new ItemModel();
 		m.itemId = "minecraft:netherite_chestplate";
 		m.name = "Aegis of the Gods";
-		m.mode = ColorMode.GRADIENT; m.startColor = 0x55FFFF; m.endColor = 0x5555FF; m.bold = true;
-		m.lore[0] = "&7Wear it and become unstoppable";
+		m.nameColors(ColorMode.GRADIENT, 0x55FFFF, 0x5555FF, 0xFF55FF); m.bold = true;
+		m.setLore("&7Wear it and become unstoppable");
 		m.ench("protection", 10); m.ench("thorns", 5); m.ench("unbreaking", 10); m.ench("mending", 1);
 		m.unbreakable = true; m.fireProof = true; m.hideUnbreakable = true;
 		m.attrs.add(new Attr("minecraft:armor", 20, "add_value", "chest"));

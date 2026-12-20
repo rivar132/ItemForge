@@ -33,7 +33,7 @@ public class ForgeScreen extends Screen {
 	private static Tab lastTab = Tab.GENERAL;
 
 	private enum Tab {
-		GENERAL("General"), NAME("Name & Lore"), ENCHANTS("Enchants"),
+		GENERAL("General"), NAME("Name"), LORE("Lore"), ENCHANTS("Enchants"),
 		ATTRIBUTES("Attributes"), TOOLTIP("Tooltip"), ADVANCED("Advanced");
 		final String label;
 		Tab(String l) { label = l; }
@@ -73,7 +73,7 @@ public class ForgeScreen extends Screen {
 	private int enchPage = 0;
 	private String status = "";
 	private int left, previewX;
-	private TextFieldWidget startHex, endHex;
+	private int lorePage = 0;
 
 	public ForgeScreen() {
 		super(Text.literal("ItemForge"));
@@ -198,15 +198,16 @@ public class ForgeScreen extends Screen {
 				tab = t;
 				lastTab = t;
 				clearAndInit();
-			}).dimensions(tx, 6, 80, 18).build();
+			}).dimensions(tx, 6, 68, 18).build();
 			b.active = t != tab;
 			addDrawableChild(b);
-			tx += 82;
+			tx += 70;
 		}
 
 		switch (tab) {
 			case GENERAL -> initGeneral();
 			case NAME -> initName();
+			case LORE -> initLore();
 			case ENCHANTS -> initEnchants();
 			case ATTRIBUTES -> initAttributes();
 			case TOOLTIP -> initTooltip();
@@ -290,40 +291,74 @@ public class ForgeScreen extends Screen {
 		btn(x2, 204, 160, "God Chestplate", () -> { model = ItemModel.chestplatePreset(); clearAndInit(); });
 	}
 
-	private void initName() {
-		int y = 36;
-		label(left, y, "Name  (&c &l &o &n &m &k &r  and  &#RRGGBB)");
-		field(left, y + 11, 490, model.name, 120, s -> model.name = s);
+	/** Mode button + typed hex list + palette. Returns nothing; edits `stops` in place. */
+	private void colorControls(int y, Supplier<ItemModel.ColorMode> getMode, Consumer<ItemModel.ColorMode> setMode,
+							   List<Integer> stops) {
+		cycle(left, y, 120, () -> "Mode: " + getMode.get().label, () -> setMode.accept(getMode.get().next()));
+		label(left + 128, y + 5, "Hex colors:");
+		final TextFieldWidget[] fr = new TextFieldWidget[1];
+		StringBuilder sb = new StringBuilder();
+		for (int c : stops) { if (sb.length() > 0) sb.append(", "); sb.append(hex(c)); }
+		fr[0] = field(left + 200, y, 290, sb.toString(), Integer.MAX_VALUE, txt -> {
+			List<Integer> parsed = new ArrayList<>();
+			for (String part : txt.split("[,\\s]+")) {
+				Integer v = parseHex(part);
+				if (v != null) parsed.add(v);
+			}
+			if (!parsed.isEmpty()) { stops.clear(); stops.addAll(parsed); }
+		});
+		label(left, y + 24, "Palette (click to add; Solid mode replaces):");
+		palette(left, y + 36, rgb -> {
+			if (getMode.get() == ItemModel.ColorMode.SOLID) stops.clear();
+			stops.add(rgb);
+			StringBuilder t = new StringBuilder();
+			for (int c : stops) { if (t.length() > 0) t.append(", "); t.append(hex(c)); }
+			fr[0].setText(t.toString());
+		});
+		label(left, y + 56, "Solid = first color. Gradient = blends ALL colors in order. Rainbow ignores colors.");
+		label(left, y + 68, "Example: #FF0000, #FFFF00, #00FF00, #00FFFF for a 4-color gradient.");
+	}
 
-		y = 72;
-		int w = 96;
+	private void initName() {
+		label(left, 36, "Name (any length)  codes: &c &l &o &n &m &k &r  and  &#RRGGBB");
+		field(left, 47, 490, model.name, Integer.MAX_VALUE, s -> model.name = s);
+
+		int y = 72, w = 96;
 		toggle(left, y, w, "Bold", () -> model.bold, v -> model.bold = v);
 		toggle(left + 98, y, w, "Italic", () -> model.italic, v -> model.italic = v);
 		toggle(left + 196, y, w, "Underline", () -> model.underline, v -> model.underline = v);
 		toggle(left + 294, y, w, "Strike", () -> model.strike, v -> model.strike = v);
 		toggle(left + 392, y, w, "Magic", () -> model.obfuscated, v -> model.obfuscated = v);
 
-		y = 96;
-		cycle(left, y, 110, () -> "Mode: " + model.mode.label, () -> model.mode = model.mode.next());
-		label(left + 120, y + 5, "From");
-		startHex = hexField(left + 150, y, 62, () -> model.startColor, v -> model.startColor = v);
-		label(left + 224, y + 5, "To");
-		endHex = hexField(left + 242, y, 62, () -> model.endColor, v -> model.endColor = v);
+		colorControls(100, () -> model.mode, v -> model.mode = v, model.nameStops);
+	}
 
-		label(left, 124, "From");
-		palette(left + 40, 120, rgb -> { model.startColor = rgb; startHex.setText(hex(rgb)); });
-		label(left, 142, "To");
-		palette(left + 40, 138, rgb -> { model.endColor = rgb; endHex.setText(hex(rgb)); });
+	private void initLore() {
+		label(left, 36, "Lore lines (any length, & codes and &#RRGGBB work)");
+		toggle(left + 392, 30, 98, "Italic", () -> model.loreItalic, v -> model.loreItalic = v);
+		colorControls(50, () -> model.loreMode, v -> model.loreMode = v, model.loreStops);
 
-		y = 160;
-		label(left, y + 5, "Lore color");
-		hexField(left + 70, y, 62, () -> model.loreColor, v -> model.loreColor = v);
-		toggle(left + 138, y, 100, "Italic", () -> model.loreItalic, v -> model.loreItalic = v);
-		label(left + 250, y + 5, "(lore supports & codes too)");
-
-		for (int i = 0; i < 5; i++) {
-			final int idx = i;
-			field(left, 184 + i * 22, 490, model.lore[i], 150, s -> model.lore[idx] = s);
+		int per = 5;
+		int pages = Math.max(1, (model.lore.size() + per - 1) / per);
+		if (lorePage >= pages) lorePage = pages - 1;
+		int y = 138;
+		label(left, y, "Lines " + model.lore.size() + "   page " + (lorePage + 1) + "/" + pages);
+		btn(left + 190, y - 5, 56, "< Prev", () -> { lorePage = (lorePage - 1 + pages) % pages; clearAndInit(); });
+		btn(left + 248, y - 5, 56, "Next >", () -> { lorePage = (lorePage + 1) % pages; clearAndInit(); });
+		btn(left + 310, y - 5, 90, "+ Add line", () -> {
+			model.lore.add("");
+			lorePage = (model.lore.size() - 1) / per;
+			clearAndInit();
+		});
+		btn(left + 402, y - 5, 88, "- Remove", () -> {
+			if (model.lore.size() > 1) model.lore.remove(model.lore.size() - 1); else model.lore.set(0, "");
+			clearAndInit();
+		});
+		for (int i = 0; i < per; i++) {
+			final int idx = lorePage * per + i;
+			if (idx >= model.lore.size()) break;
+			label(left, y + 21 + i * 22 + 5, String.valueOf(idx + 1));
+			field(left + 16, y + 21 + i * 22, 474, model.lore.get(idx), Integer.MAX_VALUE, s -> model.lore.set(idx, s));
 		}
 	}
 
@@ -444,7 +479,7 @@ public class ForgeScreen extends Screen {
 
 	private void initAdvanced() {
 		label(left, 36, "Raw extra components (appended inside the [ ] of the command):");
-		field(left, 48, 490, model.raw, 4000, s -> model.raw = s);
+		field(left, 48, 490, model.raw, Integer.MAX_VALUE, s -> model.raw = s);
 		label(left, 72, "Example: custom_model_data={floats:[1.0]},repair_cost=0,food={nutrition:20,saturation:20}");
 		label(left, 84, "Anything valid in /give works here, including datapack enchantments.");
 		label(left, 104, "Resulting command (check it before sending):");

@@ -23,7 +23,7 @@ public final class TextUtil {
 	private record Raw(int cp, Integer color, boolean b, boolean i, boolean u, boolean s, boolean o) {}
 
 	public static List<Seg> build(String src, boolean b, boolean i, boolean u, boolean s, boolean o,
-								  ItemModel.ColorMode mode, int c1, int c2) {
+								  ItemModel.ColorMode mode, List<Integer> stops) {
 		int[] cps = src.codePoints().toArray();
 		List<Raw> raws = new ArrayList<>();
 		Integer col = null;
@@ -71,9 +71,9 @@ public final class TextUtil {
 				color = r.color();
 			} else {
 				switch (mode) {
-					case GRADIENT -> color = lerp(c1, c2, nulls <= 1 ? 0 : k / (double) (nulls - 1));
+					case GRADIENT -> color = gradient(stops, nulls <= 1 ? 0 : k / (double) (nulls - 1));
 					case RAINBOW -> color = hsv(k / (float) Math.max(nulls, 1));
-					default -> color = c1;
+					default -> color = stops.isEmpty() ? 0xFFFFFF : stops.get(0);
 				}
 				k++;
 			}
@@ -95,6 +95,15 @@ public final class TextUtil {
 			v = (v << 4) | d;
 		}
 		return v;
+	}
+
+	/** Multi-stop gradient, t from 0..1. */
+	public static int gradient(List<Integer> stops, double t) {
+		if (stops.isEmpty()) return 0xFFFFFF;
+		if (stops.size() == 1) return stops.get(0);
+		double pos = Math.max(0, Math.min(1, t)) * (stops.size() - 1);
+		int idx = Math.min((int) pos, stops.size() - 2);
+		return lerp(stops.get(idx), stops.get(idx + 1), pos - idx);
 	}
 
 	public static int lerp(int a, int b, double t) {
