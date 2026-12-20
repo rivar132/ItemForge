@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "itemforge",
+  "version": "${version}",
+  "name": "ItemForge",
+  "description": "Ultimate in-game item editor. Press K to design OP custom items: names, gradients, lore, enchants, attributes, tooltips and more.",
+  "authors": ["You"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.itemforge.ItemForgeClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.1",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
